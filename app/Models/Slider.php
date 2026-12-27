@@ -13,6 +13,7 @@ class Slider extends Model
     protected $fillable = [
         'title',
         'description',
+        'alt_text',
         'image',
         'start_date',
         'end_date',
