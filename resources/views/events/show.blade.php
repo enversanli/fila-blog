@@ -1,10 +1,11 @@
+@php $isBerlinHost = str_contains(request()->getHost(), 'berlindeyiz.de'); @endphp
 @section('head')
     {{--
         Berlin events are 301-redirected to berlindeyiz.de in the controller before this
         view ever renders on almanyadayız.de, so the canonical here is always self-referencing.
         On berlindeyiz.de, the host check in the controller is skipped and this renders correctly.
     --}}
-    <link rel="canonical" href="{{ url("/etkinlikler/{$event->slug}") }}">
+    <link rel="canonical" href="{{ $isBerlinHost ? url("/etkinlikler/{$event->slug}") : \App\Support\Seo::url("etkinlikler/{$event->slug}") }}">
 @endsection
 
 @php
@@ -18,9 +19,10 @@
 @endphp
 
 @section('title', $event->title . ' - ' . $siteSlogan . ' | ' . $siteName)
-@section('description', $event->title . ' etkinliğine dair tüm detaylar, bilet satış bilgileri, konum ve daha fazlası ' . $siteName . ' güvencesiyle.')
+@section('description', $event->metaDescription())
 @section('keywords', $event->meta['keywords'] ?? $defaultKeywords)
-@section('og_image', $event->logo)
+@section('og_image', $event->image_path())
+@section('json_ld'){!! json_encode(\App\Support\Seo::event($event)) !!}@endsection
 
 <x-blog-layout>
 

@@ -1,31 +1,3 @@
-{{-- Basic SEO --}}
-@if($title)
-    <title>{{ $title }}</title>
-@endif
-
-@if($description)
-    <meta name="description" content="{{ $description }}">
-@endif
-
-@if(count($keywords) > 0)
-    <meta name="keywords" content="{{ implode(',', $keywords) }}">
-@endif
-
-{{-- Open Graph / Social --}}
-<meta property="og:title" content="{{ $title }}">
-<meta property="og:description" content="{{ $description }}">
-@if($event->image ?? false)
-    <meta property="og:image" content="https://backend.berlindeyiz.de/storage/{{ $event->image }}">
-@endif
-
-{{-- Twitter Card --}}
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{{ $title }}">
-<meta name="twitter:description" content="{{ $description }}">
-@if($event->image ?? false)
-    <meta name="twitter:image" content="https://backend.berlindeyiz.de/storage/{{ $event->image }}">
-@endif
-
 {{-- Action Buttons --}}
 @if($ticket || $phone || $mail || $event->address)
     <div class="flex flex-wrap gap-3 my-6">

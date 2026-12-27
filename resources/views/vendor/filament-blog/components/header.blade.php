@@ -1,4 +1,5 @@
 @props(['title' =>'Firefly Blog', 'logo' => null] )
+@php($hasNews = \App\Models\NewsArticle::anyLive())
 <header @click.outside="showSearchModal = false" x-data="{ showSearchModal: false }" class="sticky top-0 z-[94035] mb-4">
     <div class="py-4 bg-white border-b">
         <div class="container mx-auto">
@@ -13,13 +14,19 @@
 {{--                        </strong>--}}
 
                     </a>
-                    <div class="hidden gap-x-10 sm:flex">
+                    <div class="hidden sm:flex {{ $hasNews ? 'gap-x-6 whitespace-nowrap' : 'gap-x-10' }}">
                         <a href="/" class="font-semibold text-md hover:text-primary-600">
                             <span>Anasayfa</span>
                         </a>
                         <a href="{{route('events.index')}}" class="font-semibold text-md hover:text-primary-600">
                             <span>Etkinlikler</span>
                         </a>
+                        {{-- Appears with the first public news --}}
+                        @if($hasNews)
+                            <a href="{{ route('news.index') }}" class="font-semibold text-md hover:text-primary-600">
+                                <span>Haberler</span>
+                            </a>
+                        @endif
                         <a href="{{ route('filamentblog.post.index') }}" class="font-semibold text-md hover:text-primary-600">
                             <span>Faydalı İçerikler</span>
                         </a>

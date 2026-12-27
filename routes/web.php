@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\FeedController;
+use App\Http\Controllers\NewsController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -21,3 +23,14 @@ Route::prefix('etkinlikler')->group(function () {
     Route::get('/{slug}', [\App\Http\Controllers\EventController::class, 'show'])->name('events.show');
 });
 
+Route::prefix('haberler')->group(function () {
+    Route::get('/', [NewsController::class, 'index'])->name('news.index');
+    Route::get('/feed.xml', [FeedController::class, 'news'])->name('feed.news');
+    Route::get('/kategori/{category:slug}', [NewsController::class, 'category'])->name('news.category');
+    Route::get('/{slug}', [NewsController::class, 'show'])->name('news.show');
+});
+
+Route::get('/sitemap.xml', [FeedController::class, 'sitemap']);
+Route::get('/news-sitemap.xml', [FeedController::class, 'newsSitemap']);
+Route::get('/feed.xml', [FeedController::class, 'posts'])->name('feed.posts');
+Route::get('/llms.txt', [FeedController::class, 'llms']);

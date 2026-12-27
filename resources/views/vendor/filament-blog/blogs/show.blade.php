@@ -15,6 +15,7 @@
 @section('keywords', isset($post->seoDetail->keywords) && !is_null($post->seoDetail->keywords) ? implode(',', $post->seoDetail->keywords) : 'almanya, haberler, etkinlikler, rehber, ' . ($isBerlin ? 'berlin' : 'avrupa'))
 
 @section('og_image', \Illuminate\Support\Facades\Storage::disk('public')->url($post->cover_photo_path))
+@section('json_ld'){!! json_encode(\App\Support\Seo::post($post)) !!}@endsection
 <x-blog-layout>
     <section class="pb-16">
         <div class="container mx-auto px-4 lg:px-0">
@@ -75,15 +76,26 @@
                                             <span title="{{ $post->user->name() }}" class="block max-w-[150px] md:max-w-[200px] overflow-hidden text-ellipsis whitespace-nowrap font-semibold">{{ $post->user->name() }}</span>
                                             <span class="block whitespace-nowrap text-xs md:text-sm font-semibold text-zinc-500">
                                                 {{ $post->formattedPublishedDate() }}
+                                                @if($post->updated_at?->gt($post->published_at?->copy()->addDay()))
+                                                    · Güncelleme: {{ $post->updated_at->format('d M Y') }}
+                                                @endif
                                             </span>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div class="w-full">
+                                    @if($post->short_answer)
+                                        <x-short-answer :text="$post->short_answer" />
+                                    @endif
+
                                     <article class="m-auto leading-relaxed w-full break-words prose prose-sm md:prose-base max-w-none">
                                         {!! tiptap_converter()->asHTML($post->body, toc: true, maxDepth: 3) !!}
                                     </article>
+
+                                    @if($post->faq)
+                                        <x-faq :items="$post->faq" />
+                                    @endif
 
                                     @if($post->redirect_url)
                                         @php $postRedirectUrl = $post->redirect_url; $postRedirectPlatform = $post->redirect_platform; @endphp

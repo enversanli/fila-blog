@@ -37,8 +37,7 @@ return [
 
     // Remote MCP server for Claude (POST /api/mcp). The key needs 32 characters or more
     'mcp' => [
-        'key'      => env('MCP_CONNECTOR_KEY'),
-        'site_url' => env('MCP_SITE_URL', 'https://almanyadayiz.de'),
+        'key' => env('MCP_CONNECTOR_KEY'),
     ],
 
 ];

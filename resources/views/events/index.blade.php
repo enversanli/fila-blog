@@ -1,12 +1,12 @@
 @section('title', "Almanya Geneli Gerçekleşen Türk Konserleri ve Türkçe Etkinlikeri Keşfedin! - Almanyadayız")
-@section('description', "Almanya genelinde gerçekleşen 2026 Türk konserleri, festivaller, çocuk etkinlikleri ve daha fazlasını kolayca bulun. Sizde Türk etkinliklerine katılın.")
+@section('description', "Almanya genelinde gerçekleşen " . now()->year . " Türk konserleri, festivaller, çocuk etkinlikleri ve daha fazlasını kolayca bulun. Sizde Türk etkinliklerine katılın.")
 @section('head')
-    <link rel="canonical" href="{{ url('/etkinlikler') }}">
-    {{-- Filtered / paginated variants must not compete in search --}}
-    @if(request()->hasAny(['city', 'category', 'type', 'price', 'page']))
-        <meta name="robots" content="noindex, follow">
-    @endif
+    <link rel="canonical" href="{{ str_contains(request()->getHost(), 'berlindeyiz.de') ? url('/etkinlikler') : \App\Support\Seo::url('etkinlikler') }}">
 @endsection
+{{-- Filtered / paginated variants must not compete in search --}}
+@if(request()->hasAny(['city', 'category', 'type', 'price', 'page']))
+    @section('robots', 'noindex, follow')
+@endif
 
 <x-blog-layout>
 

@@ -51,7 +51,7 @@ class EventController extends Controller
 
     public function show($slug)
     {
-        $event = ExternalEvent::with('city')->where('slug', $slug)->firstOrFail();
+        $event = ExternalEvent::with('city')->approved()->where('slug', $slug)->firstOrFail();
 
         // If this is a Berlin event and we're NOT on berlindeyiz.de, redirect to avoid duplicate content
         if (

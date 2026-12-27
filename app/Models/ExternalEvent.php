@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Seo;
 use Illuminate\Database\Eloquent\Model;
 
 class ExternalEvent extends Model
@@ -43,7 +44,23 @@ class ExternalEvent extends Model
         return $query->where('sponsored', 1);
     }
 
-    public function image_path(){
-        return $this->logo ? 'https://backend.berlindeyiz.de/storage/' . $this->logo : '/images/default.png';
+    public function image_path()
+    {
+        if (! $this->logo) {
+            return '/images/default.png';
+        }
+
+        return preg_match('#^https?://#i', $this->logo) ? $this->logo : config('site.events_storage') . $this->logo;
+    }
+
+    /** The panel writes "ticket", imports write "ticket_url". */
+    public function ticketUrl(): ?string
+    {
+        return ($this->meta['ticket'] ?? null) ?: ($this->meta['ticket_url'] ?? null) ?: null;
+    }
+
+    public function metaDescription(): string
+    {
+        return ($this->meta['seo_description'] ?? null) ?: ($this->meta['meta_description'] ?? null) ?: Seo::text($this->text);
     }
 }

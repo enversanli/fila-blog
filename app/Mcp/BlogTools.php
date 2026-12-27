@@ -5,77 +5,29 @@ namespace App\Mcp;
 use App\Models\Post;
 use App\Models\Slider;
 use App\Models\User;
+use App\Support\Seo;
 use Firefly\FilamentBlog\Enums\PostStatus;
 use Firefly\FilamentBlog\Models\Category;
 use Firefly\FilamentBlog\Models\SeoDetail;
 use Firefly\FilamentBlog\Models\Tag;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use stdClass;
 
-/** The tools of the MCP server. Each tool is a method with the same name in camel case, and gets checked arguments. */
-class BlogTools
+/** Articles, categories and home page sliders. */
+class BlogTools extends ToolSet
 {
     // The panel accepts covers up to this size
     private const COVER_FIT = [1920, 1004];
 
-    private const READ_ONLY = ['posts_list', 'post_get', 'blog_lookup', 'sliders_list'];
+    protected const READ_ONLY = ['posts_list', 'post_get', 'blog_lookup', 'sliders_list'];
+
+    protected const DESTRUCTIVE = ['post_update', 'post_unpublish', 'slider_save'];
 
     public function __construct(private ImageStore $images) {}
 
-    public function has(string $name): bool
+    protected function definitions(): array
     {
-        return isset($this->definitions()[$name]);
-    }
-
-    public function isReadOnly(string $name): bool
-    {
-        return in_array($name, self::READ_ONLY, true);
-    }
-
-    /** The list for "tools/list" */
-    public function describe(): array
-    {
-        $tools = [];
-        foreach ($this->definitions() as $name => [$description, $fields]) {
-            $properties = $required = [];
-            foreach ($fields as $field => [$schema, $rules]) {
-                $properties[$field] = $schema;
-                if (str_starts_with($rules, 'required|')) {
-                    $required[] = $field;
-                }
-            }
-            $tools[] = [
-                'name'        => $name,
-                'description' => $description,
-                'inputSchema' => array_filter(['type' => 'object', 'properties' => $properties ?: new stdClass, 'required' => $required]),
-                'annotations' => ['readOnlyHint' => $this->isReadOnly($name), 'destructiveHint' => in_array($name, ['post_update', 'post_unpublish', 'slider_save'], true)],
-            ];
-        }
-
-        return $tools;
-    }
-
-    public function call(string $name, array $arguments): array
-    {
-        $rules = [];
-        foreach ($this->definitions()[$name][1] as $field => [$schema, $rule]) {
-            $rules[$field] = $rule;
-            if (($schema['type'] ?? null) === 'array') {
-                $rules["{$field}.*"] = 'required|string|max:155';
-            }
-        }
-
-        return $this->{Str::camel($name)}(Validator::make($arguments, $rules)->validate());
-    }
-
-    /** @return array<string, array{string, array<string, array{array, string}>}> name => description, fields (JSON schema, Laravel rules) */
-    private function definitions(): array
-    {
-        $string  = fn (string $text, string $rules = 'sometimes|nullable|string|max:255') => [['type' => 'string', 'description' => $text], $rules];
-        $integer = fn (string $text, string $rules = 'sometimes|integer|min:1') => [['type' => 'integer', 'minimum' => 1, 'description' => $text], $rules];
-        $list    = fn (string $text) => [['type' => 'array', 'items' => ['type' => 'string'], 'description' => $text], 'sometimes|array|max:15'];
+        [$string, $integer, $list] = [$this->string(...), $this->integer(...), $this->list(...)];
         $id      = $integer('Post ID', 'required|integer|min:1');
 
         $post = [
@@ -89,6 +41,8 @@ class BlogTools
             'seo_title'       => $string('30 to 60 characters. The site adds its slogan'),
             'seo_description' => $string('140 to 155 characters', 'sometimes|nullable|string|max:500'),
             'seo_keywords'    => $list('Search phrases'),
+            'short_answer'    => $string('Direct answer to the topic in 25 to 60 words, plain text. Shown above the text as "Kısaca", AI assistants quote it. Leave out when the text already has such a box', 'sometimes|nullable|string|max:1000'),
+            'faq'             => $this->rows('2 to 5 questions that readers really ask. Shown under the text and as structured data. Leave out when the text already has them', ['question' => 'required|string|max:300', 'answer' => 'required|string|max:2000']),
             'author'          => $string('Name of an existing author, see blog_lookup'),
             'redirect_url'    => $string('Page on berlindeyiz.de or bulurum.de for the button under the article. Empty text removes the button', 'sometimes|nullable|url:https|max:255'),
         ];
@@ -134,7 +88,7 @@ class BlogTools
         ];
     }
 
-    private function postsList(array $data): array
+    protected function postsList(array $data): array
     {
         $posts = Post::with(['categories', 'seoDetail'])
             ->when($data['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
@@ -151,14 +105,14 @@ class BlogTools
         ];
     }
 
-    private function postGet(array $data): array
+    protected function postGet(array $data): array
     {
         $post = isset($data['id']) ? Post::find($data['id']) : Post::where('slug', $data['slug'] ?? '')->first();
 
         return $post ? $this->details($post) : throw new ToolException('Article not found. See posts_list.');
     }
 
-    private function blogLookup(): array
+    protected function blogLookup(): array
     {
         $names = fn ($model) => $model::withCount('posts')->orderBy('name')->get()->map(fn ($row) => ['name' => $row->name, 'slug' => $row->slug, 'posts' => $row->posts_count])->all();
 
@@ -170,7 +124,7 @@ class BlogTools
         ];
     }
 
-    private function postCreate(array $data): array
+    protected function postCreate(array $data): array
     {
         $author = User::orderBy('id')->first() ?? throw new ToolException('There is no user who could be the author.');
         // The table does not allow empty values here. An empty cover or alt text blocks publishing
@@ -179,14 +133,14 @@ class BlogTools
         return ['message' => 'Draft created, not public.'] + $this->save($post, $data);
     }
 
-    private function postUpdate(array $data): array
+    protected function postUpdate(array $data): array
     {
         $post = $this->find($data['id']);
 
         return ['message' => $post->isStatusPublished() ? 'Article updated. It is public, the change is visible now.' : 'Draft updated.'] + $this->save($post, $data);
     }
 
-    private function postPublish(array $data): array
+    protected function postPublish(array $data): array
     {
         $post = $this->find($data['id']);
         if ($missing = $this->check($post)['missing']) {
@@ -198,7 +152,7 @@ class BlogTools
         return ['message' => 'The article is public.'] + $this->details($post);
     }
 
-    private function postUnpublish(array $data): array
+    protected function postUnpublish(array $data): array
     {
         $post = $this->find($data['id']);
         $post->forceFill(['status' => PostStatus::PENDING, 'scheduled_for' => null])->save();
@@ -206,7 +160,7 @@ class BlogTools
         return ['message' => 'The article is offline and a draft again.', 'data' => $this->summary($post)];
     }
 
-    private function categoryCreate(array $data): array
+    protected function categoryCreate(array $data): array
     {
         $name     = trim($data['name']);
         $slug     = Str::slug($name) ?: throw new ToolException('The name does not give a valid address.');
@@ -215,12 +169,12 @@ class BlogTools
         return ['message' => $category->wasRecentlyCreated ? 'Category created.' : 'This category exists already.', 'data' => $category->only(['id', 'name', 'slug'])];
     }
 
-    private function slidersList(): array
+    protected function slidersList(): array
     {
         return ['data' => Slider::orderByDesc('created_at')->get()->map(fn (Slider $slider) => $this->slide($slider))->all()];
     }
 
-    private function sliderSave(array $data): array
+    protected function sliderSave(array $data): array
     {
         $slider = isset($data['id']) ? (Slider::find($data['id']) ?? throw new ToolException("Slide #{$data['id']} not found.")) : new Slider;
         $slider->fill(array_intersect_key($data, array_flip(['title', 'description', 'alt_text', 'start_date', 'end_date'])));
@@ -242,12 +196,12 @@ class BlogTools
         return ['message' => $isNew ? 'Slide created.' : 'Slide updated.', 'data' => $this->slide($slider)];
     }
 
-    private function find(int $id): Post
+    protected function find(int $id): Post
     {
         return Post::find($id) ?? throw new ToolException("Article #{$id} not found. See posts_list.");
     }
 
-    private function save(Post $post, array $data): array
+    protected function save(Post $post, array $data): array
     {
         if (array_key_exists('title', $data)) {
             $post->title = trim($data['title']);
@@ -258,6 +212,11 @@ class BlogTools
         $this->setSlug($post, $data);
         if (array_key_exists('sub_title', $data)) {
             $post->sub_title = $data['sub_title'];
+        }
+        foreach (['short_answer', 'faq'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $post->{$field} = $data[$field] ?: null;
+            }
         }
         if (isset($data['body'])) {
             $post->body = $this->cleanHtml($data['body']);
@@ -303,7 +262,7 @@ class BlogTools
         return $this->details($post);
     }
 
-    private function setSlug(Post $post, array $data): void
+    protected function setSlug(Post $post, array $data): void
     {
         if ($post->exists && blank($data['slug'] ?? null)) {
             return;
@@ -324,7 +283,7 @@ class BlogTools
         $post->slug = $slug;
     }
 
-    private function setButton(Post $post, ?string $url): void
+    protected function setButton(Post $post, ?string $url): void
     {
         $platform = null;
         if (filled($url)) {
@@ -335,13 +294,13 @@ class BlogTools
         $post->redirect_platform = $platform;
     }
 
-    private function categoryId(string $value): int
+    protected function categoryId(string $value): int
     {
         return Category::where('slug', Str::slug($value))->orWhere('name', $value)->value('id')
             ?? throw new ToolException("Category '{$value}' not found, see blog_lookup. Nothing was changed.");
     }
 
-    private function tagId(string $name): ?int
+    protected function tagId(string $name): ?int
     {
         $name = Str::limit(trim($name), 50, '');
         $slug = Str::slug($name);
@@ -349,7 +308,7 @@ class BlogTools
         return $slug === '' ? null : (Tag::where('slug', $slug)->orWhere('name', $name)->first() ?? Tag::create(['name' => $name, 'slug' => $slug]))->id;
     }
 
-    private function saveSeo(Post $post, array $data): void
+    protected function saveSeo(Post $post, array $data): void
     {
         $fields = array_intersect_key(['seo_title' => 'title', 'seo_description' => 'description', 'seo_keywords' => 'keywords'], $data);
         if (! $fields) {
@@ -363,7 +322,7 @@ class BlogTools
     }
 
     /** The page drops unknown HTML when it prints the text. Here only what must not even be stored, and the second h1. */
-    private function cleanHtml(string $html): string
+    protected function cleanHtml(string $html): string
     {
         $html = preg_replace('#<(script|style|template|noscript)\b.*?(</\1\s*>|$)#is', '', $html);
         $html = preg_replace('#<(/?)h1\b#i', '<$1h2', $html);
@@ -373,7 +332,7 @@ class BlogTools
     }
 
     /** "missing" blocks publishing, "hints" do not. */
-    private function check(Post $post): array
+    protected function check(Post $post): array
     {
         $post->load(['categories', 'seoDetail']);
         $seo   = $post->seoDetail;
@@ -394,6 +353,7 @@ class BlogTools
                 "seo_title has {$title} characters, better 30 to 60."          => $title && ($title < 30 || $title > 60),
                 "seo_description has {$desc} characters, better 140 to 155."   => $desc && ($desc < 140 || $desc > 155),
                 "The text has {$words} words, better 300 or more."             => $words < 300,
+                'No short answer for AI assistants (short_answer).'            => blank($post->short_answer) && ! str_contains($post->body, 'Kısaca'),
                 'No h2 subheadings.'                                           => ! preg_match('/<h2\b/i', $post->body),
                 'No link to another page of almanyadayiz.de.'                  => ! preg_match('#href=["\'](https://(www\.)?almanyadayiz\.de|/(?!/))#i', $post->body),
                 'An image in the text has no alt text.'                        => (bool) preg_match('/<img(?![^>]*\balt=["\'][^"\']+["\'])[^>]*>/i', $post->body),
@@ -401,7 +361,7 @@ class BlogTools
         ];
     }
 
-    private function summary(Post $post): array
+    protected function summary(Post $post): array
     {
         return [
             'id'           => $post->id,
@@ -415,7 +375,7 @@ class BlogTools
         ];
     }
 
-    private function details(Post $post): array
+    protected function details(Post $post): array
     {
         $check = $this->check($post);
         $post->load(['tags', 'user']);
@@ -425,6 +385,8 @@ class BlogTools
                 'slug'            => $post->slug,
                 'sub_title'       => $post->sub_title,
                 'body'            => $post->body,
+                'short_answer'    => $post->short_answer,
+                'faq'             => $post->faq,
                 'tags'            => $post->tags->pluck('name')->all(),
                 'author'          => $post->user?->name,
                 'cover'           => filled($post->cover_photo_path) ? Storage::disk('public')->url($post->cover_photo_path) : null,
@@ -438,12 +400,12 @@ class BlogTools
         ];
     }
 
-    private function url(Post $post): string
+    protected function url(Post $post): string
     {
-        return rtrim(config('services.mcp.site_url'), '/') . '/blog/' . $post->slug;
+        return Seo::url('blog/' . $post->slug);
     }
 
-    private function slide(Slider $slider): array
+    protected function slide(Slider $slider): array
     {
         $today = now()->toDateString();
         $start = $slider->start_date ? substr($slider->start_date, 0, 10) : null;

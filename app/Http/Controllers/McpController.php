@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Mcp\BlogTools;
+use App\Mcp\NewsTools;
 use App\Mcp\ToolException;
+use App\Mcp\ToolSet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -12,12 +14,18 @@ use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
-/** Remote MCP server (Streamable HTTP, stateless, JSON answers). The tools are in App\Mcp\BlogTools. */
+/** Remote MCP server (Streamable HTTP, stateless, JSON answers). The tools are in App\Mcp\BlogTools and App\Mcp\NewsTools. */
 class McpController extends Controller
 {
     private const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
-    public function __construct(private BlogTools $tools) {}
+    /** @var list<ToolSet> */
+    private array $sets;
+
+    public function __construct(BlogTools $blog, NewsTools $news)
+    {
+        $this->sets = [$blog, $news];
+    }
 
     public function __invoke(Request $request): Response
     {
@@ -39,7 +47,7 @@ class McpController extends Controller
         return match ($message['method']) {
             'initialize' => $this->result($id, $this->initialize($params)),
             'ping'       => $this->result($id, new stdClass),
-            'tools/list' => $this->result($id, ['tools' => $this->tools->describe()]),
+            'tools/list' => $this->result($id, ['tools' => array_merge(...array_map(fn (ToolSet $set) => $set->describe(), $this->sets))]),
             'tools/call' => $this->call($request, $id, $params),
             default      => $this->error($id, -32601, 'Method not found'),
         };
@@ -52,25 +60,26 @@ class McpController extends Controller
         return [
             'protocolVersion' => in_array($version, self::PROTOCOL_VERSIONS, true) ? $version : self::PROTOCOL_VERSIONS[0],
             'capabilities'    => ['tools' => new stdClass],
-            'serverInfo'      => ['name' => 'almanyadayiz', 'version' => '1.0.0'],
-            'instructions'    => 'Manages the Turkish articles, categories and home page sliders of almanyadayiz.de. New articles are drafts. Publish, unpublish or change public pages only when the user asked for it. Events are not here: the site shows the events of berlindeyiz.de.',
+            'serverInfo'      => ['name' => 'almanyadayiz', 'version' => '1.1.0'],
+            'instructions'    => 'Manages the Turkish articles (posts), news, categories and home page sliders of almanyadayiz.de. posts are guides that stay useful, news are current events with sources. New articles and news are drafts. Texts must not be copied from berlindeyiz.de or bulurum.de. Publish, unpublish or change public pages only when the user asked for it. Events are not here: the site shows the events of berlindeyiz.de.',
         ];
     }
 
     private function call(Request $request, mixed $id, array $params): Response
     {
         $name = $params['name'] ?? null;
-        if (! is_string($name) || ! $this->tools->has($name)) {
+        $tools = is_string($name) ? collect($this->sets)->first(fn (ToolSet $set) => $set->has($name)) : null;
+        if (! $tools) {
             return $this->error($id, -32602, 'Unknown tool');
         }
         $arguments = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
 
         $failed = true;
         try {
-            $result = DB::transaction(fn () => $this->tools->call($name, $arguments));
+            $result = DB::transaction(fn () => $tools->call($name, $arguments));
             $failed = false;
         } catch (ValidationException $e) {
-            $result = 'Nothing was changed. ' . implode(' ', $e->validator->errors()->all());
+            $result = 'Nothing was changed. ' . implode(' ', collect($e->errors())->flatten()->all());
         } catch (ToolException $e) {
             $result = $e->getMessage();
         } catch (Throwable $e) {
@@ -78,7 +87,7 @@ class McpController extends Controller
             $result = 'Server error. Nothing was changed.';
         }
 
-        if (! $this->tools->isReadOnly($name)) {
+        if (! $tools->isReadOnly($name)) {
             Log::info('MCP', ['tool' => $name, 'id' => $arguments['id'] ?? null, 'failed' => $failed, 'ip' => $request->ip()]);
         }
 

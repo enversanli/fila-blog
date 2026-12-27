@@ -4,6 +4,12 @@
     $host = Request::getHost();
     $isBerlin = str_contains($host, 'berlindeyiz.de');
     $configSeo = config('filamentblog.seo.meta');
+    $seo = \App\Support\Seo::class;
+    // On blog.berlindeyiz.de the page stays its own canonical
+    $canonical = $isBerlin ? url()->current() : $seo::canonical(request());
+    $isArticle = Request::routeIs('filamentblog.post.show', 'news.show');
+    // Search results must not be in the index
+    $isSearch = Request::routeIs('filamentblog.post.search');
 
     $siteName = $isBerlin ? 'BerlinDeyiz' : "Almanya'dayız";
 
@@ -28,12 +34,7 @@
     }
 @endphp
 
-{{-- Head bölümünde kullanım örneği --}}
-<title>@yield('title', $defaultTitle)</title>
-<meta name="description" content="@yield('description', $defaultDescription)">
-<meta name="keywords" content="@yield('keywords', $defaultKeywords)">
-
-    <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
@@ -45,7 +46,14 @@
     <meta name="description" content="@yield('description', $defaultDescription)">
     <meta name="keywords" content="@yield('keywords', $defaultKeywords)">
 
-@yield('head')
+    {{-- Pages with an own canonical print it in "head" --}}
+    @hasSection('head')
+        @yield('head')
+    @else
+        <link rel="canonical" href="{{ $canonical }}">
+    @endif
+    <meta name="robots" content="@yield('robots', $isSearch ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1')">
+    <link rel="alternate" type="application/rss+xml" title="{{ config('site.name') }}" href="{{ route('feed.posts') }}">
 
 {{--    <link rel="icon" href="{{ $setting?->faviconImage }}" type="image/x-icon" />--}}
     <!-- Favicon -->
@@ -58,23 +66,27 @@
     <meta name="theme-color" content="#f97316">
 
     {{-- Open Graph (Facebook, WhatsApp, LinkedIn) --}}
-    <meta property="og:type" content="article">
+    <meta property="og:type" content="{{ $isArticle ? 'article' : 'website' }}">
     <meta property="og:title" content="@yield('title', $defaultTitle)">
     <meta property="og:description" content="@yield('description', $defaultDescription)">
-    <meta property="og:image" content="@yield('og_image', '/images/default.png')">
+    <meta property="og:image" content="{!! $seo::absolute(trim($__env->yieldContent('og_image'))) !!}">
     <meta property="og:url" content="{{ url()->current() }}">
     <meta property="og:site_name" content="Almanyadayiz.de">
+    <meta property="og:locale" content="tr_TR">
 
     {{-- Twitter Card (for X/Twitter) --}}
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="@yield('title', $defaultTitle)">
     <meta name="twitter:description" content="@yield('description', $defaultDescription)">
-    <meta name="twitter:image" content="@yield('og_image', '/images/default.png')">
+    <meta name="twitter:image" content="{{ $seo::absolute(trim($__env->yieldContent('og_image'))) }}">
 
 {{--{!! \Firefly\FilamentBlog\Facades\SEOMeta::generate() !!}--}}
     {!! $setting?->google_console_code !!}
     {!! $setting?->google_analytic_code !!}
     {!! $setting?->google_adsense_code !!}
+
+    {{-- Structured data: each page adds its own parts with the "json_ld" section --}}
+    <script type="application/ld+json">{!! $seo::json([$seo::organization(), $seo::website(), ...(json_decode(trim($__env->yieldContent('json_ld')) ?: '[]', true))]) !!}</script>
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -82,8 +94,11 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.css"/>
-    <script src="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.js"></script>
+    {{-- Only the slider of the home page needs it --}}
+    @if(Request::is('/'))
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.css"/>
+        <script src="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.js"></script>
+    @endif
 
     <!-- Scripts -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -309,7 +324,7 @@
                 </div>
                 <div class="mt-7 flex flex-wrap items-start justify-center gap-10 border-t border-slate-200 pt-5">
                     <div class="text-hurricane/50 text-sm font-medium">
-                        © 2025 {{ $setting->organization_name ?? 'Almanyadayız' }}. All rights reserved.
+                        © {{ now()->year }} {{ $setting->organization_name ?? 'Almanyadayız' }}. All rights reserved.
                     </div>
                 </div>
             </div>
@@ -349,12 +364,14 @@
         </div>
 
     </div>
+    @if(config('filamentblog.recaptcha.enabled'))
     <script src="https://www.google.com/recaptcha/api.js"></script>
     <script>
         function onSubmit(token) {
             document.getElementById("comment-box").submit();
         }
     </script>
+    @endif
 </body>
 
 </html>

@@ -73,6 +73,8 @@ class McpTest extends TestCase
             'sub_title'       => 'Kısa giriş',
             'body'            => '<h2>Nelere bakmalı?</h2><p>Metin <a href="/tum-icerikler">burada</a>.</p>',
             'categories'      => ['Yaşam'],
+            'short_answer'    => 'Kısa cevap metni.',
+            'faq'             => [['question' => 'Depozito ne kadar?', 'answer' => 'En çok üç aylık soğuk kira.']],
             'tags'            => ['Kira', 'kira', 'Ev Arama'],
             'cover_url'       => self::IMAGE,
             'cover_alt'       => 'Bir apartman',
@@ -109,7 +111,7 @@ class McpTest extends TestCase
         $tools = collect($list->json('result.tools'))->keyBy('name');
         $this->assertSame(['title', 'body'], $tools['post_create']['inputSchema']['required']);
         foreach ($tools as $name => $tool) {
-            $this->assertTrue(method_exists(\App\Mcp\BlogTools::class, str($name)->camel()), $name);
+            $this->assertTrue(method_exists(str_starts_with($name, 'news_') ? \App\Mcp\NewsTools::class : \App\Mcp\BlogTools::class, str($name)->camel()), $name);
         }
     }
 
@@ -130,7 +132,8 @@ class McpTest extends TestCase
 
         $this->tool('post_publish', ['id' => $post->id]);
         $this->get('/blog/almanyada-kira-sozlesmesi')->assertOk()
-            ->assertSee('Nelere bakmalı?')->assertSee('Kira Sözleşmesi Rehberi')->assertSee('Bir apartman');
+            ->assertSee('Nelere bakmalı?')->assertSee('Kira Sözleşmesi Rehberi')->assertSee('Bir apartman')
+            ->assertSee('Kısa cevap metni.')->assertSee('Depozito ne kadar?')->assertSee('"@type":"FAQPage"', false);
         Mail::assertNothingOutgoing();
 
         $first = $post->fresh()->published_at;
@@ -191,6 +194,7 @@ class McpTest extends TestCase
         $this->tool('post_create', $this->article(['title' => 'A', 'author' => 'Kimse']), fails: true);
         $this->tool('post_create', $this->article(['title' => 'A', 'redirect_url' => 'https://example.com']), fails: true);
         $this->tool('post_get', ['id' => 99], fails: true);
+        $this->tool('post_create', $this->article(['title' => 'A', 'faq' => [['question' => 'Yalnızca soru']]]), fails: true);
         foreach (['https://93.184.215.14/yok.png', 'https://93.184.215.14/sayfa', 'http://93.184.215.14/a.png', 'https://127.0.0.1/a.png', 'https://10.0.0.5/a.png', 'https://169.254.169.254/a', 'https://localhost/a.png'] as $url) {
             $this->tool('post_create', $this->article(['title' => 'A', 'cover_url' => $url]), fails: true);
         }
