@@ -1,20 +1,45 @@
-import defaultTheme from 'tailwindcss/defaultTheme';
-
 /** @type {import('tailwindcss').Config} */
 export default {
     content: [
-        './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
-        './storage/framework/views/*.php',
-        './resources/**/*.blade.php',
-        './resources/**/*.js',
-        './resources/**/*.vue',
+        './resources/views/**/*.blade.php',
+        './vendor/firefly/filament-blog/resources/views/**/*.blade.php',
+        './app/View/**/*.php',
     ],
     theme: {
+        container: {
+            padding: '2rem',
+        },
         extend: {
-            fontFamily: {
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+            colors: {
+                primary: {
+                    DEFAULT: '#FDAE4B',
+                    50: '#fff9f5',
+                    100: '#FFF7EC',
+                    200: '#FEE4C4',
+                    300: '#FED29C',
+                    400: '#FDC073',
+                    500: '#FDAE4B',
+                    600: '#FC9514',
+                    700: '#D57802',
+                    800: '#9E5902',
+                    900: '#663901',
+                    950: '#4B2A01',
+                },
+                rum: {
+                    DEFAULT: '#6C6489',
+                    50: '#FFFFFF',
+                    100: '#FFFFFF',
+                    200: '#F0EFF3',
+                    300: '#D9D7E2',
+                    400: '#C3C0D1',
+                    500: '#ADA8BF',
+                    600: '#9790AE',
+                    700: '#81799D',
+                    800: '#6C6489',
+                    900: '#524C69',
+                    950: '#464058',
+                },
             },
         },
     },
-    plugins: [],
 };

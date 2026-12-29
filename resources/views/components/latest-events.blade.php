@@ -26,7 +26,7 @@
                     <div class="relative overflow-hidden aspect-[16/10]">
                         @if(!empty($event['logo']))
                             <img src="https://backend.berlindeyiz.de/storage/{{ $event['logo'] }}"
-                                 alt="{{ $event['title'] ?? 'Etkinlik' }}"
+                                 alt="{{ $event['title'] ?? 'Etkinlik' }}" loading="lazy"
                                  class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500 ease-out">
                         @else
                             <div class="w-full h-full bg-gray-100 flex items-center justify-center text-gray-300">
@@ -55,7 +55,7 @@
 
                         @if(!empty($event['short_desc']))
                             <p class="text-gray-500 text-sm leading-relaxed mb-4 line-clamp-3 flex-1">
-                                {{ \Illuminate\Support\Str::limit(strip_tags($event['short_desc']), 110) }}
+                                {{ \App\Support\Seo::text($event['short_desc'], 110) }}
                             </p>
                         @endif
 

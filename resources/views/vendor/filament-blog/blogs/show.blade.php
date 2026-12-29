@@ -1,14 +1,13 @@
 @php
     $isBerlin = str_contains(request()->getHost(), 'berlindeyiz.de');
-    $siteName = $isBerlin ? 'BerlinDeyiz' : 'AlmanyaDayız';
-    $siteSlogan = $isBerlin ? 'Berlin Rehberi' : 'Almanya\'ya Dair Her Şey!';
+    $siteName = $isBerlin ? 'Berlindeyiz' : 'Almanyadayız';
 
     $defaultDesc = $isBerlin
         ? "BerlinDeyiz; Berlin'deki etkinlikleri, şehre özel güncel haberleri ve faydalı rehberleri Türkçe sunar. Berlin yaşamını bizimle keşfedin!"
         : "AlmanyaDayız; Almanya ve Avrupa genelindeki etkinlikleri, güncel haberleri ve faydalı içerikleri Türkçe sunar. Konserler ve rehberleri keşfedin!";
 @endphp
 
-@section('title', ($post->seoDetail->title ?? $post->title) . " - " . $siteSlogan)
+@section('title', \App\Support\Seo::title($post->seoDetail->title ?? $post->title, $siteName))
 
 @section('description', $post->seoDetail->description ?? $defaultDesc)
 
@@ -52,7 +51,7 @@
                         <div>
                             <div class="flex flex-col justify-end">
                                 <div class="mb-6 w-full overflow-hidden rounded bg-slate-200">
-                                    <img class="flex w-full h-64 md:h-[400px] items-center justify-center object-cover object-top text-sm font-semibold text-slate-400" src="{{ $post->featurePhoto }}" alt="{{ $post->photo_alt_text }}">
+                                    <img class="flex w-full h-64 md:h-[400px] items-center justify-center object-cover object-top text-sm font-semibold text-slate-400" fetchpriority="high" src="{{ \App\Support\ResizedImage::url('public', $post->cover_photo_path, 1200) ?? $post->featurePhoto }}" alt="{{ $post->photo_alt_text }}">
                                 </div>
 
                                 <div class="mb-6">
@@ -90,7 +89,8 @@
                                     @endif
 
                                     <article class="m-auto leading-relaxed w-full break-words prose prose-sm md:prose-base max-w-none">
-                                        {!! tiptap_converter()->asHTML($post->body, toc: true, maxDepth: 3) !!}
+                                        {{-- The page has its h1 already --}}
+                                        {!! preg_replace('#<(/?)h1\b#i', '<$1h2', tiptap_converter()->asHTML($post->body, toc: true, maxDepth: 3)) !!}
                                     </article>
 
                                     @if($post->faq)

@@ -1,5 +1,5 @@
-@section('title', "Almanya Geneli Gerçekleşen Türk Konserleri ve Türkçe Etkinlikeri Keşfedin! - Almanyadayız")
-@section('description', "Almanya genelinde gerçekleşen " . now()->year . " Türk konserleri, festivaller, çocuk etkinlikleri ve daha fazlasını kolayca bulun. Sizde Türk etkinliklerine katılın.")
+@section('title', "Almanya'daki Türk Konserleri ve Etkinlikler | Almanyadayız")
+@section('description', "Almanya'daki Türk konserleri, festivaller, tiyatro, stand-up ve çocuk etkinlikleri: tarih, mekan ve bilet bilgileriyle şehir şehir bul.")
 @section('head')
     <link rel="canonical" href="{{ str_contains(request()->getHost(), 'berlindeyiz.de') ? url('/etkinlikler') : \App\Support\Seo::url('etkinlikler') }}">
 @endsection
@@ -26,7 +26,7 @@
 
     <div class="max-w-7xl mx-auto px-4 py-12">
 
-        <x-event-filter :cities="$cities" :categories="$categories" :types="$types"/>
+        <x-event-filter :cities="$cities" :categories="$categories"/>
 
         @if($events->isEmpty())
             <div class="text-center py-20">
@@ -59,7 +59,7 @@
                         {{-- Image --}}
                         <div class="relative overflow-hidden aspect-[16/10]">
                             <img src="{{ $event->image_path() }}"
-                                 alt="{{ $event->title }}"
+                                 alt="{{ $event->title }}" @if($loop->index > 2) loading="lazy" @endif
                                  class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500 ease-out">
 
                             {{-- Date Badge --}}
@@ -88,7 +88,7 @@
                             </h2>
 
                             <p class="text-gray-500 text-sm leading-relaxed mb-4 line-clamp-3 flex-1">
-                                {{ \Illuminate\Support\Str::limit(strip_tags($event->text), 110) }}
+                                {{ \App\Support\Seo::text($event->text, 110) }}
                             </p>
 
                             <div class="mt-auto pt-4 border-t border-gray-50 flex items-center text-orange-500 font-semibold text-sm">

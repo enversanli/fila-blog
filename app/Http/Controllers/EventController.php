@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\EventCategory;
-use App\Models\EventType;
 use App\Models\ExternalCities;
 use App\Models\ExternalEvent;
 use Illuminate\Http\Request;
@@ -12,7 +11,7 @@ class EventController extends Controller
 {
     public function index(Request $request)
     {
-        $query = ExternalEvent::with(['city', 'category', 'type'])
+        $query = ExternalEvent::with(['city', 'category'])
             ->orderByDesc('sponsored')
             ->orderByRaw("FIELD(status, 'ACTIVE', 'UPCOMING', 'OUT_OF_DATE')")
             ->orderByDesc('date_from');
@@ -31,21 +30,19 @@ class EventController extends Controller
             });
         }
 
-        if ($request->filled('type')) {
-            $query->whereHas('type', function ($q) use ($request) {
-                $q->where('slug', $request->type)
-                    ->orWhere('id', $request->type);
-            });
+        // The same field decides on berlindeyiz.de whether an event is shown as free
+        if (in_array($request->price, ['paid', 'free'], true)) {
+            $query->where('is_priced', $request->price === 'paid' ? 1 : 0);
         }
 
-        $events = $query->where('type_id',1)->approved()->paginate(9);
+        $events = $query->where('type_id', 1)->approved()->paginate(9)->withQueryString();
 
-        // Fetch filter data for dropdowns
-        $cities = ExternalCities::orderBy('name')->get();
-        $categories = EventCategory::orderBy('name')->get();
-        $types = EventType::orderBy('title')->get();
+        // Only cities and categories that have events
+        $used       = fn (string $column) => ExternalEvent::approved()->where('type_id', 1)->whereNotNull($column)->distinct()->pluck($column);
+        $cities     = ExternalCities::whereIn('id', $used('city_id'))->orderBy('name')->get();
+        $categories = EventCategory::whereIn('id', $used('category_id'))->orderBy('name')->get();
 
-        return view('events.index', compact('events', 'cities', 'categories', 'types'));
+        return view('events.index', compact('events', 'cities', 'categories'));
     }
 
 

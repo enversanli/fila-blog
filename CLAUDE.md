@@ -20,6 +20,14 @@ Türkçe rehber ve blog sitesi. Laravel 11, Filament 3, `firefly/filament-blog`.
 - `/sitemap.xml`, `/news-sitemap.xml`, `/feed.xml`, `/llms.txt` (`FeedController`) veritabanından üretilir. Berlin etkinlikleri haritada yoktur, berlindeyiz.de'ye yönlenir.
 - Yazılarda isteğe bağlı `short_answer` (Kısaca kutusu) ve `faq` (sık sorulan sorular) alanları vardır.
 
+## Arayüz dosyaları
+
+- CSS, yazı tipi, Swiper ve Alpine `public/assets` içindedir ve git'te tutulur, sunucuda derleme gerekmez. CDN kullanılmaz.
+- Blade'de yeni bir Tailwind sınıfı kullanılınca `npm install` ve `npm run build` çalıştırılır, `public/assets` da commit edilir. Yoksa sınıf sitede görünmez. Renkler `tailwind.config.js`, genel stiller `resources/css/app.css` içindedir.
+- Yüklenen görseller `App\Support\ResizedImage::url()` ile gösterilir. İlk ziyarette küçük bir WebP kopyası oluşur (`resized` klasörü), olmazsa asıl görsel kullanılır.
+- Sayfa başlığı `Seo::title()` ile yazılır: site adı yalnızca 65 karaktere sığarsa eklenir. Her sayfada tek h1 vardır.
+- Etkinliğin organizatörü yapısal veriye yazılmaz, berlindeyiz verisinde bilinmiyor.
+
 ## MCP
 
 - Uzak MCP sunucusu: `POST /api/mcp` (`McpController`). Giriş: `Authorization: Bearer <MCP_CONNECTOR_KEY>`, anahtar sunucunun `.env` dosyasındadır ve en az 32 karakterdir.

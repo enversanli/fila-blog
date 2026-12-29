@@ -11,14 +11,13 @@
 @php
     $isBerlin = str_contains(request()->getHost(), 'berlindeyiz.de');
     $siteName = $isBerlin ? 'Berlindeyiz' : 'Almanyadayız';
-    $siteSlogan = $isBerlin ? 'Berlin Rehberi' : 'Almanya\'ya Dair Her Şey';
 
     $defaultKeywords = $isBerlin
         ? "berlin etkinlikleri, berlin türk etkinlikleri, berlin konserleri, kreuzberg etkinlik, berlin yaşam"
         : "almanya etkinlikleri, almanyada yaşam, türk konserleri almanya, festivaller, gurbetçi rehberi";
 @endphp
 
-@section('title', $event->title . ' - ' . $siteSlogan . ' | ' . $siteName)
+@section('title', \App\Support\Seo::title($event->title, $siteName))
 @section('description', $event->metaDescription())
 @section('keywords', $event->meta['keywords'] ?? $defaultKeywords)
 @section('og_image', $event->image_path())
@@ -42,7 +41,7 @@
         {{-- Hero Image --}}
         <div class="relative overflow-hidden rounded-2xl shadow-lg mb-10 aspect-[16/7]">
             <img src="{{ $event->image_path() }}"
-                 alt="{{ $event->title }}"
+                 alt="{{ $event->title }}" fetchpriority="high"
                  class="w-full h-full object-cover">
             {{-- Gradient overlay for bottom info --}}
             <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent"></div>

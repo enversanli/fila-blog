@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\NewsArticle;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\ResizedImage;
 use Firefly\FilamentBlog\Models\Category;
 use Firefly\FilamentBlog\Models\SeoDetail;
 use Illuminate\Database\Schema\Blueprint;
@@ -45,9 +46,15 @@ class SiteTest extends TestCase
             $schema->create($table, function (Blueprint $t) use ($column) {
                 $t->id();
                 $t->string($column);
-                $t->string('slug');
+                $t->string('slug')->nullable();
             });
         }
+        $schema->create('artists', function (Blueprint $t) {
+            $t->id();
+            $t->string('full_name');
+            $t->string('slug');
+        });
+        DB::connection('events')->table('artists')->insert(['id' => 1, 'full_name' => 'Madrigal', 'slug' => 'madrigal']);
         $schema->create('services', function (Blueprint $t) {
             $t->id();
             foreach (['title', 'slug', 'status', 'address', 'logo', 'date_from', 'date_to', 'start_time', 'end_time'] as $column) {
@@ -55,17 +62,17 @@ class SiteTest extends TestCase
             }
             $t->text('text')->nullable();
             $t->json('meta')->nullable();
-            foreach (['type_id', 'category_id', 'city_id', 'business_id', 'approved', 'sponsored'] as $column) {
+            foreach (['type_id', 'category_id', 'city_id', 'business_id', 'approved', 'sponsored', 'artist_id', 'is_priced'] as $column) {
                 $t->integer($column)->nullable();
             }
             $t->decimal('price', 10, 2)->nullable();
             $t->timestamps();
         });
         DB::connection('events')->getPdo()->sqliteCreateFunction('FIELD', fn ($value, ...$list) => (int) array_search($value, $list, true) + 1);
-        DB::connection('events')->table('cities')->insert([['id' => 1, 'name' => 'Berlin', 'slug' => 'berlin'], ['id' => 2, 'name' => 'Köln', 'slug' => 'koln']]);
+        DB::connection('events')->table('cities')->insert([['id' => 1, 'name' => 'Berlin', 'slug' => 'berlin'], ['id' => 2, 'name' => 'Köln', 'slug' => 'koln'], ['id' => 3, 'name' => 'Potsdam', 'slug' => null], ['id' => 4, 'name' => 'Leer', 'slug' => 'leer']]);
         DB::connection('events')->table('types')->insert(['id' => 1, 'title' => 'Etkinlikler', 'slug' => 'etkinlikler']);
         DB::connection('events')->table('categories')->insert(['id' => 1, 'name' => 'Müzik', 'slug' => 'muzik']);
-        $event = ['type_id' => 1, 'category_id' => 1, 'status' => 'ACTIVE', 'date_from' => '2027-01-08', 'date_to' => '2027-01-08', 'start_time' => '21:00:00', 'address' => 'Club Volta, Schanzenstraße 6-20, 51063', 'price' => 29.9, 'logo' => 'services/a.jpg', 'text' => '<p>Metin</p>', 'updated_at' => '2026-12-01 10:00:00',
+        $event = ['type_id' => 1, 'category_id' => 1, 'status' => 'ACTIVE', 'date_from' => '2027-01-08', 'date_to' => '2027-01-08', 'start_time' => '21:00:00', 'end_time' => '02:00:00', 'artist_id' => 1, 'is_priced' => 1, 'address' => 'Club Volta, Schanzenstraße 6-20, 51063', 'price' => 29.9, 'logo' => 'services/a.jpg', 'text' => '<p>T&uuml;rk&ccedil;e &#39;Metin&#39;</p>', 'updated_at' => '2026-12-01 10:00:00',
             'meta' => json_encode(['ticket_url' => 'https://tickets.example/1', 'meta_description' => 'Madrigal Köln açıklaması'])];
         foreach ([['madrigal-koln', 2, 1], ['onaysiz-koln', 2, 0], ['duman-berlin', 1, 1]] as [$slug, $city, $approved]) {
             DB::connection('events')->table('services')->insert(['title' => $slug, 'slug' => $slug, 'city_id' => $city, 'approved' => $approved] + $event);
@@ -134,10 +141,10 @@ class SiteTest extends TestCase
         $this->assertStringNotContainsString('noindex', $this->page('/etkinlikler')[0]);
     }
 
-    public function test_titles_and_addresses_of_the_articles_stay_as_they_were(): void
+    public function test_titles_and_authors_of_the_articles(): void
     {
         [$html, $data] = $this->page('/blog/rehber');
-        $this->assertStringContainsString("<title>SEO rehber - Almanya&#039;ya Dair Her Şey!</title>", $html);
+        $this->assertStringContainsString("<title>SEO rehber | Almanyadayız</title>", $html);
         $this->assertStringContainsString('content="Açıklama rehber"', $html);
         $this->assertSame('Rehber </script> Yazısı', $data['BlogPosting']['headline']);
         // The house account is no person
@@ -151,6 +158,10 @@ class SiteTest extends TestCase
         [$html, $data] = $this->page('/etkinlikler/madrigal-koln');
         $event = $data['Event'];
         $this->assertSame('2027-01-08T21:00:00+01:00', $event['startDate']);
+        // It ends after midnight
+        $this->assertSame('2027-01-09T02:00:00+01:00', $event['endDate']);
+        $this->assertSame(['@type' => 'Person', 'name' => 'Madrigal'], $event['performer']);
+        $this->assertStringContainsString('<title>madrigal-koln | Almanyadayız</title>', $html);
         $this->assertSame(['@type' => 'PostalAddress', 'addressLocality' => 'Köln', 'addressCountry' => 'DE', 'postalCode' => '51063', 'streetAddress' => 'Schanzenstraße 6-20'], $event['location']['address']);
         $this->assertSame(['29.90', 'EUR', 'https://tickets.example/1'], [$event['offers']['price'], $event['offers']['priceCurrency'], $event['offers']['url']]);
         $this->assertSame('https://backend.berlindeyiz.de/storage/services/a.jpg', $event['image']);
@@ -159,6 +170,88 @@ class SiteTest extends TestCase
 
         $this->get('/etkinlikler/onaysiz-koln')->assertNotFound();
         $this->get('/etkinlikler/duman-berlin')->assertRedirect('https://berlindeyiz.de/etkinlikler/duman-berlin')->assertStatus(301);
+    }
+
+    public function test_the_end_of_an_event_is_only_named_when_it_is_known(): void
+    {
+        $end = function (array $data): ?string {
+            DB::connection('events')->table('services')->where('slug', 'madrigal-koln')->update($data);
+
+            return $this->page('/etkinlikler/madrigal-koln')[1]['Event']['endDate'] ?? null;
+        };
+        $this->assertSame('2027-01-08T23:00:00+01:00', $end(['end_time' => '23:00:00']));
+        $this->assertNull($end(['end_time' => '21:00:00']));
+        $this->assertNull($end(['end_time' => null]));
+        $this->assertSame('2027-01-10', $end(['date_to' => '2027-01-10']));
+
+        Schema::connection('events')->drop('artists');
+        $this->assertArrayNotHasKey('performer', $this->page('/etkinlikler/madrigal-koln')[1]['Event']);
+    }
+
+    public function test_event_list_and_its_filters(): void
+    {
+        $events = DB::connection('events')->table('services');
+        $row    = (array) $events->where('slug', 'madrigal-koln')->first();
+        unset($row['id']);
+        $rows = [['slug' => 'potsdam-ucretsiz', 'title' => 'Potsdam ücretsiz', 'city_id' => 3, 'is_priced' => 0] + $row];
+        foreach (range(1, 12) as $i) {
+            $rows[] = ['slug' => "koln-{$i}", 'title' => "Köln {$i}"] + $row;
+        }
+        DB::connection('events')->table('services')->insert($rows);
+
+        [$html] = $this->page('/etkinlikler');
+        // No filter is chosen on its own, and only cities with events are offered
+        $this->assertSame(0, preg_match('/<option[^>]*selected/', $html));
+        $this->assertStringNotContainsString('Leer', $html);
+        $this->assertStringNotContainsString('name="type"', $html);
+        $this->assertStringNotContainsString('&amp;uuml;', $html);
+        $this->assertStringContainsString('Türkçe', $html);
+        $this->assertStringContainsString('Sonraki', $html);
+        $this->assertStringNotContainsString('Showing', $html);
+
+        // The filters stay on the next page
+        $this->assertStringContainsString('city=koln&amp;page=2', $this->page('/etkinlikler?city=koln')[0]);
+        $this->get('/etkinlikler?city=3')->assertOk()->assertSee('Potsdam ücretsiz')->assertDontSee('Köln 1');
+        $this->get('/etkinlikler?price=free')->assertOk()->assertSee('Potsdam ücretsiz')->assertDontSee('Köln 1');
+        $this->get('/etkinlikler?price=paid')->assertOk()->assertDontSee('Potsdam ücretsiz');
+    }
+
+    public function test_every_page_has_one_main_heading_and_no_cdn(): void
+    {
+        $this->news()->publish();
+        Post::where('slug', 'rehber')->first()->update(['body' => '<h1>Metindeki başlık</h1><p>Metin</p>']);
+        foreach (['/', '/blog', '/blog/rehber', '/tum-icerikler', '/kategoriler/konserler', '/etkinlikler', '/etkinlikler/madrigal-koln', '/iletisim', '/impressum', '/haberler', '/haberler/asgari-ucret', '/ara?query=rehber'] as $path) {
+            $html = $this->get($path)->assertOk()->getContent();
+            $this->assertSame(1, preg_match_all('/<h1[\s>]/', $html), $path);
+            $this->assertDoesNotMatchRegularExpression('#cdn\.tailwindcss|jsdelivr|fonts\.g#', $html, $path);
+        }
+        foreach (['site.css', 'swiper.css', 'swiper.js', 'alpine.js', 'fonts/poppins-latin-400-normal.woff2'] as $file) {
+            $this->assertFileExists(public_path("assets/{$file}"));
+        }
+    }
+
+    public function test_large_images_get_a_small_copy(): void
+    {
+        $image = imagecreatetruecolor(2000, 1000);
+        for ($i = 0; $i < 3000; $i++) {
+            imagefilledellipse($image, random_int(0, 2000), random_int(0, 1000), 60, 60, random_int(0, 0xFFFFFF));
+        }
+        ob_start();
+        imagejpeg($image, null, 95);
+        Storage::disk('public')->put('foto.jpg', ob_get_clean());
+
+        $url = ResizedImage::url('public', 'foto.jpg', 800);
+        $this->assertStringContainsString('/resized/foto-800-', $url);
+        $this->assertSame($url, ResizedImage::url('public', 'foto.jpg', 800));
+        $this->assertCount(1, Storage::disk('public')->files('resized'));
+        [$width, $height, $type] = getimagesizefromstring(Storage::disk('public')->get(Storage::disk('public')->files('resized')[0]));
+        $this->assertSame([800, 400, IMAGETYPE_WEBP], [$width, $height, $type]);
+
+        // The original stays in use when a copy is not possible
+        Storage::disk('public')->put('bozuk.jpg', 'kein Bild');
+        $this->assertStringEndsWith('/bozuk.jpg', ResizedImage::url('public', 'bozuk.jpg', 800));
+        $this->assertStringEndsWith('/yok.jpg', ResizedImage::url('public', 'yok.jpg', 800));
+        $this->assertNull(ResizedImage::url('public', null, 800));
     }
 
     public function test_the_site_works_without_berlindeyiz(): void

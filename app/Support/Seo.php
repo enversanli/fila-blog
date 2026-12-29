@@ -17,6 +17,14 @@ class Seo
         return config('site.url') . ($path === '/' ? '' : '/' . ltrim($path, '/'));
     }
 
+    /** Title of a page with the name of the site, when it still fits into a search result. */
+    public static function title(string $title, ?string $site = null): string
+    {
+        $full = $title . ' | ' . ($site ?? config('site.name'));
+
+        return mb_strlen($full) <= 65 ? $full : $title;
+    }
+
     /** A full address for a file path, also when it is one already. */
     public static function absolute(?string $value): string
     {
@@ -141,6 +149,8 @@ class Seo
         }
 
         $ticket = $event->ticketUrl();
+        // The page also works when the artists cannot be read
+        $artist = rescue(fn () => $event->artist?->full_name);
         $offer  = $ticket ? array_filter([
             '@type'         => 'Offer',
             'url'           => $ticket,
@@ -156,7 +166,7 @@ class Seo
             'url'                 => $url,
             'image'               => $event->logo ? $event->image_path() : null,
             'startDate'           => self::eventDate($event->date_from, $event->start_time),
-            'endDate'             => $event->date_to && $event->date_to > $event->date_from ? self::eventDate($event->date_to, $event->end_time) : null,
+            'endDate'             => self::eventEnd($event),
             'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
             'eventStatus'         => 'https://schema.org/' . match ($event->status) {
                 'CANCELED'    => 'EventCancelled',
@@ -164,6 +174,7 @@ class Seo
                 default       => 'EventScheduled',
             },
             'location'            => ['@type' => 'Place', 'name' => $parts[0], 'address' => $address],
+            'performer'           => $artist ? ['@type' => 'Person', 'name' => $artist] : null,
             'offers'              => $offer,
         ]), ...$list];
     }
@@ -179,6 +190,22 @@ class Seo
         $day = substr($date, 0, 10);
 
         return $time ? Carbon::parse("{$day} {$time}", config('site.timezone'))->toIso8601String() : $day;
+    }
+
+    /** Only when it is known: a later last day, or an end time. A party that ends at 02:00 ends on the next day. */
+    private static function eventEnd(ExternalEvent $event): ?string
+    {
+        $first = substr($event->date_from, 0, 10);
+        $last  = substr((string) $event->date_to, 0, 10);
+        if ($last > $first) {
+            return self::eventDate($last, $event->end_time);
+        }
+        if (! $event->start_time || ! $event->end_time || $event->end_time === $event->start_time) {
+            return null;
+        }
+        $day = $event->end_time > $event->start_time ? $first : Carbon::parse($first)->addDay()->toDateString();
+
+        return self::eventDate($day, $event->end_time);
     }
 
     /** For a script tag: "<" is escaped, so no text can close the tag. */

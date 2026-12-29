@@ -7,7 +7,7 @@
                 <div class="flex items-center gap-x-10">
                     <a href="{{config('filamentblog.route.home.url') ?? config('app.url')}}">
 
-                        <img src="{{ '/logo.png'}}" alt="{{ $title }}" class="max-h-[99px]" />
+                        <img src="{{ '/logo.png'}}" alt="{{ $title }}" width="99" height="99" />
 
 {{--                        <strong class="text-2xl  text-primary-600">--}}
 {{--                            {{ $title ?: 'ALMANYADAYIZ' }}--}}

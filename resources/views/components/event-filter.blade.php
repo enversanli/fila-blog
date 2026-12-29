@@ -1,5 +1,5 @@
 <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6 mb-10">
-    <form method="GET" action="{{ route('events.index') }}" class="grid grid-cols-1 md:grid-cols-4 gap-5">
+    <form method="GET" action="{{ route('events.index') }}" class="grid grid-cols-1 md:grid-cols-3 gap-5">
 
         {{-- City --}}
         <div class="flex flex-col gap-1.5">
@@ -8,7 +8,7 @@
                     class="border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-700 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400 transition w-full">
                 <option value="">Tümü</option>
                 @foreach($cities as $city)
-                    <option value="{{ $city->slug }}" {{ request('city') == $city->slug ? 'selected' : '' }}>
+                    <option value="{{ $city->slug ?: $city->id }}" @selected(request('city') === (string) ($city->slug ?: $city->id))>
                         {{ $city->name }}
                     </option>
                 @endforeach
@@ -22,22 +22,8 @@
                     class="border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-700 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400 transition w-full">
                 <option value="">Tümü</option>
                 @foreach($categories as $category)
-                    <option value="{{ $category->slug }}" {{ request('category') == $category->slug ? 'selected' : '' }}>
+                    <option value="{{ $category->slug ?: $category->id }}" @selected(request('category') === (string) ($category->slug ?: $category->id))>
                         {{ $category->name }}
-                    </option>
-                @endforeach
-            </select>
-        </div>
-
-        {{-- Type --}}
-        <div class="flex flex-col gap-1.5">
-            <label for="type" class="text-xs font-bold tracking-wider uppercase text-gray-500">Tür</label>
-            <select id="type" name="type"
-                    class="border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-700 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400 transition w-full">
-                <option value="">Tümü</option>
-                @foreach($types as $type)
-                    <option value="{{ $type->slug }}" {{ request('type') == $type->slug ? 'selected' : '' }}>
-                        {{ $type->name }}
                     </option>
                 @endforeach
             </select>
@@ -55,7 +41,7 @@
         </div>
 
         {{-- Buttons --}}
-        <div class="md:col-span-4 flex items-center justify-between pt-2 border-t border-gray-100 mt-1">
+        <div class="md:col-span-3 flex items-center justify-between pt-2 border-t border-gray-100 mt-1">
             <button type="submit"
                     class="inline-flex items-center gap-2 px-6 py-2.5 bg-orange-500 text-white text-sm font-semibold rounded-xl shadow hover:bg-orange-600 transition hover:-translate-y-0.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

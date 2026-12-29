@@ -29,6 +29,11 @@ class ExternalEvent extends Model
         return $this->belongsTo(EventBusiness::class, 'business_id', 'id');
     }
 
+    public function artist()
+    {
+        return $this->belongsTo(EventArtist::class, 'artist_id', 'id');
+    }
+
     public function type()
     {
         return $this->belongsTo(EventType::class, 'type_id', 'id');

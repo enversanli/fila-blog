@@ -2,15 +2,24 @@
     <div class="relative w-full">
         <div class="swiper mySwiper w-full h-[60vh] min-h-[500px] md:h-[80vh] lg:max-h-[900px] group">
             <div class="swiper-wrapper">
-                @foreach($sliders as $index => $slider)
+                @foreach($sliders as $slider)
+                    @php
+                        $label = match (true) {
+                            str_contains((string) $slider->button, '/etkinlikler') => 'Etkinlikler',
+                            str_contains((string) $slider->button, '/haberler') => 'Haber',
+                            str_contains((string) $slider->button, '/blog/') => 'Rehber',
+                            default => 'Öne çıkan',
+                        };
+                    @endphp
                     <div class="swiper-slide relative w-full h-full overflow-hidden bg-gray-900">
 
                         {{-- Parallax background image --}}
                         <div class="absolute inset-0 w-full h-full transition-transform duration-1000" data-swiper-parallax="50%">
                             @if($slider->image)
-                                <img src="{{ Storage::disk('sliders')->url($slider->image) }}"
+                                <img src="{{ \App\Support\ResizedImage::url('sliders', $slider->image, 1600) }}"
+                                     @if($loop->first) fetchpriority="high" @else loading="lazy" @endif
                                      class="w-full h-full object-cover object-center scale-105"
-                                     alt="{{ $slider->title ?? 'Slider görseli' }}">
+                                     alt="{{ $slider->alt_text ?: $slider->title }}">
                             @else
                                 <div class="w-full h-full bg-slate-800 flex items-center justify-center">
                                     <span class="text-white/20 text-6xl font-bold">Görsel Yok</span>
@@ -25,12 +34,12 @@
                         {{-- Slide content --}}
                         <div class="relative z-20 flex flex-col justify-end md:justify-center h-full px-6 md:px-16 lg:px-24 pb-24 md:pb-0 max-w-5xl">
 
-                            {{-- Slide number label --}}
+                            {{-- What the slide leads to --}}
                             <div class="opacity-0 translate-y-6 transition-all duration-700 delay-100 ease-out
                                         [.swiper-slide-active_&]:opacity-100 [.swiper-slide-active_&]:translate-y-0
                                         mb-4">
                                 <span class="text-xs font-bold tracking-widest uppercase text-white/60">
-                                    Etkinlik {{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }}
+                                    {{ $label }}
                                 </span>
                             </div>
 

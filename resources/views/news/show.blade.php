@@ -33,7 +33,7 @@
 
         @if($article->image)
             <figure class="mb-8">
-                <img src="{{ asset('storage/' . $article->image) }}" alt="{{ $article->image_alt }}" fetchpriority="high"
+                <img src="{{ \App\Support\ResizedImage::url('public', $article->image, 1200) }}" alt="{{ $article->image_alt }}" fetchpriority="high"
                      @if($article->image_width) width="{{ $article->image_width }}" height="{{ $article->image_height }}" @endif
                      class="w-full h-auto rounded-2xl">
                 @if($article->image_caption || $article->image_credit)

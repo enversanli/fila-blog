@@ -1,9 +1,9 @@
 <x-blog-layout>
     <section>
         <header class="container mx-auto mb-4 max-w-[800px] px-6 pb-4 mt-10 text-center">
-            <h3 class="inherits-color text-balance leading-tighter relative z-10 text-5xl font-semibold tracking-tight">
+            <h1 class="inherits-color text-balance leading-tighter relative z-10 text-5xl font-semibold tracking-tight">
                 Arama Sonuçları
-            </h3>
+            </h1>
         </header>
     </section>
     <section class="pb-16 pt-8">

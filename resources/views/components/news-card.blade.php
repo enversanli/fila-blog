@@ -3,7 +3,7 @@
    class="group flex flex-col h-full bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden">
     <div class="relative overflow-hidden aspect-[16/9] bg-orange-50">
         @if($article->image)
-            <img src="{{ asset('storage/' . $article->image) }}" alt="{{ $article->image_alt }}" loading="lazy"
+            <img src="{{ \App\Support\ResizedImage::url('public', $article->image, 800) }}" alt="{{ $article->image_alt }}" loading="lazy"
                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
         @endif
         @if($article->is_breaking)

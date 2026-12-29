@@ -1,4 +1,8 @@
 <x-blog-layout>
+    <header class="container mx-auto pt-8">
+        <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight text-gray-900">Faydalı İçerikler</h1>
+        <p class="mt-3 text-gray-600">Konserler, şehir yaşamı, iş ve ekonomi üzerine rehberler ve yazılar.</p>
+    </header>
     @if(count($posts))
     <section class="py-8">
         <div class="container mx-auto">
